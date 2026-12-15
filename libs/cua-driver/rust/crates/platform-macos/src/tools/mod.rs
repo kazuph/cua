@@ -11,6 +11,7 @@ mod click;
 mod clipboard;
 mod double_click;
 mod drag;
+mod frame_stream;
 mod get_window_state;
 mod hotkey;
 mod invoke_menu;
@@ -1634,6 +1635,7 @@ pub fn register_all(
                 session_config.clear(session_id);
                 snapshots.retire_session_screenshots(session_id);
                 capture_bindings.retire_session(session_id);
+                crate::frame_stream::stop_session_streams(session_id);
                 // Per-session agent cursor: the session_id is the cursor key when
                 // the caller gave no explicit cursor_id, so dropping it here both
                 // prunes the metadata registry and stops the overlay painting that
@@ -1723,6 +1725,9 @@ pub fn register_all(
     registry.register(Box::new(get_desktop_state::GetDesktopStateTool::new(
         state.clone(),
     )));
+    registry.register(Box::new(frame_stream::StartFrameStreamTool));
+    registry.register(Box::new(frame_stream::GetFrameStreamTool));
+    registry.register(Box::new(frame_stream::StopFrameStreamTool));
     registry.register(Box::new(get_cursor_position::GetCursorPositionTool));
     registry.register(Box::new(move_cursor::MoveCursorTool::new(state.clone())));
     registry.register(Box::new(cursor_tools::SetAgentCursorEnabledTool::new(

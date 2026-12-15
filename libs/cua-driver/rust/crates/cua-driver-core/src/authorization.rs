@@ -244,6 +244,9 @@ const PRIVATE_OBSERVATION_OPERATIONS: &[&str] = &[
     "page[action=get_text|query_dom]",
     "zoom",
     "start_recording",
+    "start_frame_stream",
+    "get_frame_stream",
+    "stop_frame_stream",
 ];
 const PRIVATE_OBSERVATION_SCOPE_KEYS: &[&str] = &[
     "daemon_generation",
@@ -786,6 +789,9 @@ pub fn enforcement_adapters_for_call(
             | "get_browser_state"
             | "zoom"
             | "start_recording"
+            | "start_frame_stream"
+            | "get_frame_stream"
+            | "stop_frame_stream"
     ) || (tool == "page"
         && matches!(
             args.get("action").and_then(Value::as_str),
@@ -974,7 +980,10 @@ pub fn advertised_risk_for(tool: &str) -> RiskAssessment {
         | "browser_pointer"
         | "history_status"
         | "history_query"
-        | "parse_visual_regions" => RiskClass::R2,
+        | "parse_visual_regions"
+        | "start_frame_stream"
+        | "get_frame_stream"
+        | "stop_frame_stream" => RiskClass::R2,
 
         // External/file side effects or generic compound action surfaces.
         // A Space's own child-Space tools (cua-spacesd, spawn channel): the host answers them for
@@ -1103,6 +1112,9 @@ pub fn classify_tool_call(tool: &str, args: &Value) -> RiskAssessment {
         | "debug_window_info"
         | "get_browser_state"
         | "zoom"
+        | "start_frame_stream"
+        | "get_frame_stream"
+        | "stop_frame_stream"
         | "clipboard_read" => RiskAssessment {
             class: RiskClass::R2,
             enforcement: RiskEnforcement::Active,

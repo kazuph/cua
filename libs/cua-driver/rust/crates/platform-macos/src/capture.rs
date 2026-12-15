@@ -630,7 +630,7 @@ fn cgimage_to_png(
 }
 
 /// Read a ScreenCaptureKit `CGImage`'s RGBA pixels after checking its geometry.
-fn cgimage_to_rgba(
+pub(crate) fn cgimage_to_rgba(
     image: &screencapturekit::screenshot_manager::CGImage,
     label: &str,
 ) -> anyhow::Result<RgbaFrame> {
