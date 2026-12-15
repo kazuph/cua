@@ -359,11 +359,9 @@ async fn read_request(reader: &mut (impl AsyncRead + Unpin)) -> HttpResult<Reque
 pub fn configured_port() -> anyhow::Result<Option<u16>> {
     match std::env::var("CUA_DRIVER_ENVELOPE_HTTP_PORT") {
         Err(std::env::VarError::NotPresent) => Ok(None),
-        Ok(value) => {
-            let port = value.parse::<u16>()?;
-            anyhow::ensure!(port != 0, "CUA_DRIVER_ENVELOPE_HTTP_PORT must be nonzero");
-            Ok(Some(port))
-        }
+        Ok(_) => anyhow::bail!(
+            "Unauthenticated CUA_DRIVER_ENVELOPE_HTTP_PORT server is disabled in this hardened fork"
+        ),
         Err(error) => Err(error.into()),
     }
 }

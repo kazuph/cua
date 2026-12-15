@@ -158,6 +158,13 @@ impl RfbClient<TcpStream> {
             .to_socket_addrs()?
             .next()
             .ok_or_else(|| RfbError::Io(format!("cannot resolve VNC server '{host}'")))?;
+        // Hardened fork: prevent plaintext VNC traffic (screen/keys/passwords) to remote hosts.
+        if !address.ip().is_loopback() {
+            return Err(RfbError::Io(format!(
+                "remote VNC host '{host}' ({}) is disabled in hardened fork; loopback only",
+                address.ip()
+            )));
+        }
         let stream = TcpStream::connect_timeout(&address, timeout)?;
         stream.set_read_timeout(Some(timeout))?;
         stream.set_write_timeout(Some(timeout))?;

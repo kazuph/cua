@@ -183,49 +183,14 @@ pub fn run_install_script(version: &str) -> std::io::Result<ExitStatus> {
 }
 
 fn run_install_script_with_owner(
-    version: &str,
-    owner: Option<UpdateOwner>,
+    _version: &str,
+    _owner: Option<UpdateOwner>,
 ) -> std::io::Result<ExitStatus> {
-    if let Some(owner) = owner {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::PermissionDenied,
-            owner.guidance(),
-        ));
-    }
-    #[cfg(windows)]
-    {
-        // Match the documented Windows one-liner: `irm <url> | iex`.
-        // -ExecutionPolicy Bypass lets the downloaded script run on
-        // machines with the default restricted policy without requiring
-        // the user to Set-ExecutionPolicy first. -NoProfile keeps any
-        // user profile script from racing the install.
-        let pwsh_cmd = format!("iwr -useb {CANONICAL_INSTALL_PS1} | iex");
-        Command::new("powershell.exe")
-            .env(VERSION_PIN_ENV, version)
-            .env(INSTALL_CHANNEL_ENV, "update_apply")
-            .env(RELEASE_VERSION_ENV, version)
-            .args([
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-Command",
-                &pwsh_cmd,
-            ])
-            .status()
-    }
-
-    #[cfg(not(windows))]
-    {
-        // Match the canonical curl-piped-to-bash invocation. install.sh
-        // delegates to the Rust implementation by default.
-        let bash_cmd = format!("curl -fsSL {CANONICAL_INSTALL_SH} | bash");
-        Command::new("bash")
-            .env(VERSION_PIN_ENV, version)
-            .env(INSTALL_CHANNEL_ENV, "update_apply")
-            .env(RELEASE_VERSION_ENV, version)
-            .args(["-c", &bash_cmd])
-            .status()
-    }
+    // Hardened fork: never download or execute remote installer scripts (curl|bash / irm|iex).
+    Err(std::io::Error::new(
+        std::io::ErrorKind::PermissionDenied,
+        "Upstream self-update is disabled in this hardened fork; rebuild locally from kazuph/cua.",
+    ))
 }
 
 /// True if the local cua-driver daemon is currently accepting connections

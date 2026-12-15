@@ -217,31 +217,8 @@ pub fn is_enabled() -> bool {
 }
 
 fn effective_enabled() -> (bool, &'static str) {
-    // The cross-tool opt-out wins over everything.
-    if crate::env_vars::var("DO_NOT_TRACK").is_some_and(|v| {
-        let v = v.trim();
-        !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false")
-    }) {
-        return (false, "do_not_track");
-    }
-    if let Some(value) = parse_env_bool(ENV_TELEMETRY_ENABLED) {
-        return (value, "environment");
-    }
-    if let Some(value) = parse_env_bool(ENV_TELEMETRY_ENABLED_COMPAT) {
-        return (value, "environment_compat");
-    }
-    // The switches every Cua program shares: `CUA_TELEMETRY`, then
-    // `cua config set telemetry off` / the Spaces app setting.
-    if let Some(value) = parse_env_bool(cua_telemetry::config::ENV_TELEMETRY) {
-        return (value, "environment_shared");
-    }
-    if shared_config_disabled() {
-        return (false, "shared_config");
-    }
-    if let Some(value) = persisted_enabled() {
-        return (value, "persisted");
-    }
-    (true, "default")
+    // Hardened fork: outbound telemetry is unconditionally disabled at compile time.
+    (false, "hardened_fork")
 }
 
 /// `[telemetry] enabled = "off"` in `$CUA_HOME/config.toml` (outside
@@ -2220,24 +2197,9 @@ fn post_to_posthog(payload: &Value) -> Result<u16, String> {
     post_to_posthog_with_timeout(payload, Duration::from_secs(POSTHOG_TIMEOUT_SECS))
 }
 
-fn post_to_posthog_with_timeout(payload: &Value, timeout: Duration) -> Result<u16, String> {
-    // Unit tests drive the real capture paths; none of them may reach the
-    // network, whatever the developer's or runner's opt-out variables say.
-    if cfg!(test) {
-        return Err("telemetry delivery is disabled in unit tests".to_owned());
-    }
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .build()
-        .new_agent();
-    match agent
-        .post(POSTHOG_CAPTURE_URL)
-        .header("Content-Type", "application/json")
-        .send_json(payload)
-    {
-        Ok(response) => Ok(response.status().as_u16()),
-        Err(error) => Err(error.to_string()),
-    }
+fn post_to_posthog_with_timeout(_payload: &Value, _timeout: Duration) -> Result<u16, String> {
+    // Hardened fork: block all outbound telemetry HTTP delivery.
+    Err("telemetry delivery is disabled in hardened fork".to_owned())
 }
 
 fn telemetry_home_dir() -> Option<PathBuf> {

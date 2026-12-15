@@ -204,114 +204,29 @@ pub fn check_update_state(no_cache: bool) -> UpdateState {
 }
 
 pub(crate) fn check_update_state_with_owner(
-    no_cache: bool,
-    owner: Option<crate::updater::UpdateOwner>,
+    _no_cache: bool,
+    _owner: Option<crate::updater::UpdateOwner>,
 ) -> UpdateState {
     let current = env!("CARGO_PKG_VERSION").to_owned();
     let now = unix_now();
     let checked_at = iso8601(now);
-
     let current_channel = crate::release_channel::ReleaseChannel::from_version(&current);
-    if let Some(owner) = owner {
-        return UpdateState {
-            current_version: current,
-            current_channel: current_channel.map(|channel| channel.as_str()),
-            selected_channel: None,
-            latest_version: None,
-            update_available: false,
-            source: "github_releases",
-            checked_at,
-            cache_hit: false,
-            install_command: None,
-            release_notes_url: None,
-            error: Some(owner.guidance()),
-        };
-    }
-    let selected_channel = match crate::release_channel::selected() {
-        Ok(channel) => channel,
-        Err(error) => {
-            return UpdateState {
-                current_version: current,
-                current_channel: current_channel.map(|channel| channel.as_str()),
-                selected_channel: None,
-                latest_version: None,
-                update_available: false,
-                source: "github_releases",
-                checked_at,
-                cache_hit: false,
-                install_command: None,
-                release_notes_url: None,
-                error: Some(format!(
-                    "{error}; run `cua-driver channel set stable` or `cua-driver channel set nightly` to repair it"
-                )),
-            };
-        }
-    };
-
-    let cached = read_cache().unwrap_or_default();
-
-    // Honour the cache unless caller explicitly asked us to bypass it.
-    // Mirrors `npm outdated --no-cache` / `brew update --force` semantics.
-    let use_cache = !no_cache && cache_is_usable(&cached, now, &current, selected_channel);
-
-    let (latest, cache_hit, fetch_error) = if use_cache {
-        (cached.latest_version.clone(), true, None)
-    } else {
-        match fetch_latest_version_for(selected_channel) {
-            Ok(v) => {
-                // Persist on success so the next launch can reuse the answer.
-                persist_result(&cached, now, &current, selected_channel, &v);
-                (Some(v), false, None)
-            }
-            Err(e) => {
-                tracing::debug!(target: "cua_driver::version_check",
-                                "fetch failed: {e}");
-                persist_error(&cached, now);
-                // Fall back to a cached answer we still trust (same build and
-                // channel, not behind the running version) — better a slightly
-                // old answer than none. The error surfaces only otherwise.
-                match cached
-                    .latest_version
-                    .clone()
-                    .filter(|_| cache_is_trustworthy(&cached, &current, selected_channel))
-                {
-                    Some(v) => (Some(v), true, None),
-                    None => (None, false, Some(e.to_string())),
-                }
-            }
-        }
-    };
-
-    let update_available = latest
-        .as_deref()
-        .map(|latest| update_is_available(latest, &current, current_channel, selected_channel))
-        .unwrap_or(false);
-
-    let (install_command, release_notes_url) = if update_available {
-        let l = latest.as_deref().unwrap_or("");
-        (
-            Some(install_one_liner()),
-            Some(format!(
-                "https://github.com/trycua/cua/releases/tag/{}{l}",
-                tag_prefix(selected_channel)
-            )),
-        )
-    } else {
-        (None, None)
-    };
-
+    // Hardened fork: upstream update checks are disabled; updates are audited and built from kazuph/cua.
     UpdateState {
         current_version: current,
         current_channel: current_channel.map(|channel| channel.as_str()),
-        selected_channel: Some(selected_channel.as_str()),
-        latest_version: latest,
-        update_available,
-        source: "github_releases",
+        selected_channel: None,
+        latest_version: None,
+        update_available: false,
+        source: "hardened_fork",
         checked_at,
-        cache_hit,
-        install_command,
-        release_notes_url,
-        error: fetch_error,
+        cache_hit: false,
+        install_command: None,
+        release_notes_url: None,
+        error: Some(
+            "Upstream update checks are disabled in this hardened fork; manage updates via kazuph/cua."
+                .to_owned(),
+        ),
     }
 }
 
@@ -547,19 +462,8 @@ fn format_banner(
 /// 2. Persisted config `update_check_enabled` (false → off)
 /// 3. Built `CARGO_PKG_VERSION` is a pre-release (`-dev`, `-rc.1`, …) → off
 fn is_enabled() -> bool {
-    if let Some(false) = parse_env_bool(ENV_UPDATE_CHECK) {
-        return false;
-    }
-    if let Some(false) = read_config_flag() {
-        return false;
-    }
-    if is_prerelease(env!("CARGO_PKG_VERSION"))
-        && crate::release_channel::ReleaseChannel::from_version(env!("CARGO_PKG_VERSION"))
-            != Some(crate::release_channel::ReleaseChannel::Nightly)
-    {
-        return false;
-    }
-    true
+    // Hardened fork: background update checks are unconditionally disabled.
+    false
 }
 
 /// Read the `update_check_enabled` flag out of the same JSON config file

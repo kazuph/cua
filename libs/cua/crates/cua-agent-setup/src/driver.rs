@@ -189,79 +189,9 @@ pub fn check(command: &Path) -> Result<String, String> {
 
 /// Runs cua-driver's release installer (the same one `cua.ai/install.sh
 /// --only cua-driver` runs) for `env`'s home. Err is a plain reason.
-pub fn install(env: &HostEnv) -> Result<(), String> {
-    let log_dir = env.cua_home().join("logs");
-    let _ = std::fs::create_dir_all(&log_dir);
-    let log_path = log_dir.join("cua-driver-install.log");
-    let log = std::fs::File::create(&log_path)
-        .map_err(|e| format!("can't write {}: {e}", log_path.display()))?;
-    let log2 = log
-        .try_clone()
-        .map_err(|e| format!("can't write {}: {e}", log_path.display()))?;
-    let mut script = None;
-    let mut cmd = if env.os == Os::Windows {
-        let mut c = Command::new("powershell");
-        no_window(&mut c);
-        c.args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &install_command(Os::Windows),
-        ]);
-        c
-    } else {
-        // Download first, then run: a failed download never runs a partial
-        // script (the shape cua.ai/install.sh uses).
-        let file = std::env::temp_dir().join(format!(
-            "cua-driver-install-{}-{}.sh",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or_default()
-        ));
-        let mut dl = Command::new("curl");
-        dl.args(["-fsSL", "--retry", "2", "-o"])
-            .arg(&file)
-            .arg(INSTALL_URL)
-            .stdin(Stdio::null());
-        let got = dl
-            .output()
-            .map_err(|e| format!("couldn't run curl to download the cua-driver installer: {e}"))?;
-        if !got.status.success() {
-            let _ = std::fs::remove_file(&file);
-            return Err(format!(
-                "couldn't download the cua-driver installer from {INSTALL_URL}: {}",
-                String::from_utf8_lossy(&got.stderr).trim()
-            ));
-        }
-        let mut c = Command::new("/bin/bash");
-        c.arg(&file);
-        script = Some(file);
-        c
-    };
-    no_window(&mut cmd);
-    cmd.env("HOME", &env.home)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(log))
-        .stderr(Stdio::from(log2));
-    let result = run_bounded(cmd, INSTALL_TIMEOUT);
-    if let Some(f) = script {
-        let _ = std::fs::remove_file(f);
-    }
-    match result {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(format!(
-            "the cua-driver installer failed{} (log: {})",
-            last_error_line(&log_path)
-                .map(|l| format!(": {l}"))
-                .unwrap_or_default(),
-            log_path.display()
-        )),
-        Err(e) => Err(format!("{e} (log: {})", log_path.display())),
-    }
+pub fn install(_env: &HostEnv) -> Result<(), String> {
+    // Hardened fork: never download and execute https://cua.ai/driver/install.sh.
+    Err("Upstream cua-driver installer download is disabled in this hardened fork; build from kazuph/cua.".to_owned())
 }
 
 /// A usable cua-driver: the installed one when it passes [`check`], else

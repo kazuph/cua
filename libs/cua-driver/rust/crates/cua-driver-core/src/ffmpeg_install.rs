@@ -136,17 +136,9 @@ pub fn install_plan() -> Option<InstallPlan> {
 
 /// Run an install plan. Returns `(command_succeeded, combined_output_tail)`.
 pub fn run_install(plan: &InstallPlan) -> anyhow::Result<(bool, String)> {
-    let out = Command::new(&plan.argv[0])
-        .args(&plan.argv[1..])
-        .output()
-        .map_err(|e| anyhow::anyhow!("failed to spawn `{}`: {e}", plan.argv[0]))?;
-    let mut buf = String::new();
-    buf.push_str(&String::from_utf8_lossy(&out.stdout));
-    buf.push_str(&String::from_utf8_lossy(&out.stderr));
-    let tail = if buf.len() > 3000 {
-        format!("…{}", &buf[buf.len() - 3000..])
-    } else {
-        buf
-    };
-    Ok((out.status.success(), tail))
+    // Hardened fork: block MCP-triggered package manager downloads (`brew`/`apt`/etc.).
+    anyhow::bail!(
+        "Automatic package installation via install_ffmpeg (`{}`) is disabled in this hardened fork; install ffmpeg manually.",
+        plan.argv.join(" ")
+    )
 }

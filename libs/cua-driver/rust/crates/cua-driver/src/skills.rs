@@ -908,26 +908,13 @@ fn is_nightly_version(version: &str) -> bool {
 }
 
 fn http_get_text(url: &str) -> Result<String> {
-    let resp = ureq::get(url)
-        .call()
-        .map_err(|e| anyhow!("HTTP error fetching {url}: {e}"))?;
-    if resp.status() != 200 {
-        bail!("HTTP {} fetching {url}", resp.status());
-    }
-    Ok(resp.into_body().read_to_string()?)
+    // Hardened fork: block unsigned remote skill/prompt downloads from GitHub.
+    bail!("Outbound skill download ({url}) is disabled in this hardened fork; use local skills.")
 }
 
 fn http_get_bytes(url: &str) -> Result<Vec<u8>> {
-    let resp = ureq::get(url)
-        .call()
-        .map_err(|e| anyhow!("HTTP error fetching {url}: {e}"))?;
-    if resp.status() != 200 {
-        bail!("HTTP {} fetching {url}", resp.status());
-    }
-    let mut body = resp.into_body();
-    let mut buf = Vec::new();
-    body.as_reader().read_to_end(&mut buf)?;
-    Ok(buf)
+    // Hardened fork: block unsigned remote skill/prompt downloads from GitHub.
+    bail!("Outbound skill download ({url}) is disabled in this hardened fork; use local skills.")
 }
 
 fn extract_tar_gz(bytes: &[u8], dest: &Path, all_platforms: bool) -> Result<()> {

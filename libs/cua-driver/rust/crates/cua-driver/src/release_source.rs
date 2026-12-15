@@ -192,38 +192,13 @@ impl UreqClient {
 impl HttpClient for UreqClient {
     fn get(
         &self,
-        url: &str,
-        accept: &str,
-        bearer: Option<&str>,
+        _url: &str,
+        _accept: &str,
+        _bearer: Option<&str>,
     ) -> Result<HttpResponse, TransportError> {
-        let mut request = self.agent.get(url).header("Accept", accept).header(
-            "User-Agent",
-            concat!("cua-driver-rs/", env!("CARGO_PKG_VERSION")),
-        );
-        if let Some(token) = bearer {
-            request = request.header("Authorization", &format!("Bearer {token}"));
-        }
-        let response = request.call().map_err(|error| error.to_string())?;
-        let status = response.status().as_u16();
-        let headers = response
-            .headers()
-            .iter()
-            .filter_map(|(name, value)| {
-                Some((
-                    name.as_str().to_ascii_lowercase(),
-                    value.to_str().ok()?.to_owned(),
-                ))
-            })
-            .collect();
-        let body = response
-            .into_body()
-            .read_to_string()
-            .map_err(|error| error.to_string())?;
-        Ok(HttpResponse {
-            status,
-            headers,
-            body,
-        })
+        let _ = &self.agent;
+        // Hardened fork: never contact cua.ai or GitHub (and never transmit GH_TOKEN/GITHUB_TOKEN).
+        Err("outbound network access is disabled in hardened fork".to_owned())
     }
 }
 

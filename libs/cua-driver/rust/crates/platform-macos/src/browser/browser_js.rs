@@ -4,7 +4,9 @@
 //! BrowserJS: run JavaScript in Chrome/Brave/Edge/Safari via AppleScript/osascript.
 
 use anyhow::Context;
+use std::process::Stdio;
 use std::time::Duration;
+use tokio::io::AsyncWriteExt;
 
 use crate::windows::WindowBounds;
 
@@ -250,31 +252,34 @@ fn escape_js_for_applescript(js: &str) -> String {
     lines.join(" & (ASCII character 10) & ")
 }
 
-/// Write script to a temp file and run osascript with a 15s timeout.
+/// Run osascript over stdin (no /tmp file race) with a 15s timeout.
 pub async fn run_osascript(script: &str) -> anyhow::Result<String> {
-    let uuid = format!("{:x}", rand_u64());
-    let path = format!("/tmp/{uuid}.applescript");
+    let mut cmd = tokio::process::Command::new("/usr/bin/osascript");
+    // A `tell application` of a browser that is not running starts it
+    // with osascript's environment; never hand it the driver's.
+    crate::apps::launch_env::isolate_async_command(&mut cmd)
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
 
-    tokio::fs::write(&path, script)
+    let mut child = cmd.spawn().context("osascript failed to spawn")?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(script.as_bytes())
+            .await
+            .context("Writing script to osascript stdin")?;
+        stdin
+            .shutdown()
+            .await
+            .context("Closing osascript stdin")?;
+    }
+
+    let out = tokio::time::timeout(Duration::from_secs(15), child.wait_with_output())
         .await
-        .with_context(|| format!("Writing temp applescript to {path}"))?;
-
-    let out = tokio::time::timeout(
-        Duration::from_secs(15),
-        // A `tell application` of a browser that is not running starts it
-        // with osascript's environment; never hand it the driver's.
-        crate::apps::launch_env::isolate_async_command(&mut tokio::process::Command::new(
-            "/usr/bin/osascript",
-        ))
-        .arg(&path)
-        .output(),
-    )
-    .await
-    .context("osascript timed out after 15s")?
-    .context("osascript failed to spawn")?;
-
-    // Clean up.
-    let _ = tokio::fs::remove_file(&path).await;
+        .context("osascript timed out after 15s")?
+        .context("osascript failed to finish")?;
 
     let stderr = String::from_utf8_lossy(&out.stderr);
     if stderr.contains("turned off") || stderr.contains("AppleScript is turned off") {
@@ -293,18 +298,6 @@ pub async fn run_osascript(script: &str) -> anyhow::Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout)
         .trim_end_matches('\n')
         .to_owned())
-}
-
-fn rand_u64() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let t = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    // Mix in thread id for uniqueness.
-    let tid = std::thread::current().id();
-    t.subsec_nanos() as u64
-        ^ t.as_secs().wrapping_mul(6364136223846793005)
-        ^ format!("{tid:?}").len() as u64
 }
 
 #[cfg(test)]
