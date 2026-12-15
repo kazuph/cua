@@ -31,6 +31,11 @@ metadata:
 
 # cua-driver
 
+> **Fork policy (`kazuph/cua` — required on this host):**
+> Always use the hardened fork **`kazuph/cua`** (`~/src/github.com/kazuph/cua`, branch `hardened/v0.76.3`, Developer ID `67M8FDFZ28` signed `/Applications/CuaDriverLocal.app`) instead of upstream `trycua/cua`.
+> - **Do NOT** install upstream `CuaDriver.app`, run `https://cua.ai/driver/install.sh`, run `cua-driver update --apply`, or run `cua-driver skills update`.
+> - To update, audit upstream `libs/cua-driver/` diffs in `kazuph/cua`, keep outbound-network blocks intact, rebuild locally, and re-sign with `67M8FDFZ28`.
+
 Operate one exact target, observe it narrowly, act by element, and verify the user's postcondition at checkpoints.
 
 ## Efficient loop
@@ -48,7 +53,7 @@ The MCP server instructions carry the same rules, so they apply even when this f
 | Goal                                      | Tool or command                                                                                       | Read when needed                                      |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Check installation and capabilities       | `cua-driver --version`, `status`, `doctor`, `describe <tool>`; MCP `tools/list`                       | [Runtime](RUNTIME.md)                                 |
-| Install, update, or grant macOS permissions | `update --apply`, `permissions status`; MDM, authorized VNC approval, or ask the user               | [macOS](MACOS.md#install-and-approve-permissions)     |
+| Install, update, or grant macOS permissions | Rebuild/sign from `kazuph/cua` (`hardened/v0.76.3`), `permissions status`; never run upstream `update --apply` | [macOS](MACOS.md#install-and-approve-permissions)     |
 | Find or open the requested app            | `list_apps`, `list_windows`, `launch_app`                                                             | Current platform guide below                          |
 | View a local file in the GUI              | `launch_app({bundle_id, urls:["file:///…"]})` opens it in that app                                    | Current platform guide below                          |
 | Observe one window                        | `get_window_state({pid, window_id, query})`                                                           | [Workflow](WORKFLOW.md)                               |
